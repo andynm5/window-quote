@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Window quote builder</title>
+<style>
+/* Layout: the drawing sheet is the hero (a drafting sheet with a title block). Controls sit beside it on wide screens and under it on a phone, with the total pinned to the bottom of the phone screen. */
+:root{--bg:#e9edf0;--surface:#fff;--ink:#15202a;--muted:#586874;--line:#cfd7de;--accent:#0a6787;--accent-ink:#fff;--warn:#8f4d00;--warn-bg:#fff1d6;
+--sheet:#0d3554;--sheet-ink:#f2f7fa;--sheet-dim:#9cc3d9;
+--k-alu:#5f7483;--k-glass:#2f9fc4;--k-hw:#8a6cc0;--k-lab:#d98a1f;--k-other:#a3afb8;--k-keep:#2c9968;
+--display:"Barlow Condensed","Arial Narrow",sans-serif;--body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0c1319;--surface:#172029;--ink:#e7edf1;--muted:#96a6b2;--line:#2d3b47;--accent:#56b9da;--accent-ink:#04212c;--warn:#f3b962;--warn-bg:#372a11;--sheet:#0b2c46;--k-alu:#8499a8;--k-glass:#4db5d8;--k-hw:#a58be0;--k-lab:#e7a548;--k-other:#5f6c76;--k-keep:#46b584}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0c1319;--surface:#172029;--ink:#e7edf1;--muted:#96a6b2;--line:#2d3b47;--accent:#56b9da;--accent-ink:#04212c;--warn:#f3b962;--warn-bg:#372a11;--sheet:#0b2c46;--k-alu:#8499a8;--k-glass:#4db5d8;--k-hw:#a58be0;--k-lab:#e7a548;--k-other:#5f6c76;--k-keep:#46b584}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 var(--body)}
+h1,h2{font-family:var(--display);font-weight:600;margin:0;text-wrap:balance}
+p{margin:0}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px 24px;display:grid;gap:16px;grid-template-areas:"top" "sheet" "ctl" "price" "more"}
+@media (min-width:980px){.wrap{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-areas:"top top" "sheet ctl" "price ctl" "more ctl";align-items:start;padding-bottom:56px}}
+.top{grid-area:top;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;padding:18px 0 2px}
+.top h1{font-size:2.1rem;line-height:1;text-transform:uppercase;letter-spacing:.03em;font-weight:700}
+.top p{color:var(--muted);font-size:.95rem}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 16px;display:grid;gap:14px;min-width:0}
+h2{font-size:1.15rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.note{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:10px 12px;font-size:.95rem}
+.note:empty,.status:empty{display:none}
+.status{color:var(--muted);font-size:.95rem}
+.hint{color:var(--muted);font-size:.9rem}
+</style>
+<div class="wrap">
+  <header class="top">
+    <h1>Window quote builder</h1>
+    <p>McArthur Evo framing, Swan Evo doors. Alspec prices from 23 Jan 2023. Glass, labour, the door hardware set and the bifold recipe are placeholders.</p>
+  </header>
+
+  <style>
+  .sheet{grid-area:sheet;background-color:var(--sheet);color:var(--sheet-ink);border-radius:12px;overflow:hidden;min-width:0;
+    background-image:linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px);background-size:24px 24px}
+  .draw{padding:18px 12px 6px;min-height:200px;display:grid;place-items:center}
+  .draw svg{display:block;width:100%;height:auto;max-height:400px;animation:settle .28s ease-out}
+  @keyframes settle{from{opacity:.35;transform:scale(.985)}to{opacity:1;transform:none}}
+  .draw p{color:var(--sheet-dim);text-align:center;padding:40px 12px}
+  .dw-frame{fill:none;stroke:var(--sheet-ink);stroke-width:5}
+  .dw-pane{fill:rgba(130,205,238,.2);stroke:var(--sheet-ink);stroke-width:1}
+  .dw-bar{stroke:var(--sheet-ink);stroke-width:4}
+  .dw-leaf{fill:rgba(255,255,255,.1);stroke:var(--sheet-ink);stroke-width:2}
+  .dw-swing{fill:none;stroke:var(--sheet-dim);stroke-width:1;stroke-dasharray:6 4}
+  .dw-hit{cursor:pointer}
+  .dw-tag{fill:var(--sheet)}
+  .dw-t2{fill:var(--sheet-ink);font:500 14px var(--body)}
+  .draw text{pointer-events:none}
+  .draw.one svg{max-width:340px}
+  .dw-dim{stroke:var(--sheet-dim);stroke-width:1;fill:none}
+  .dw-t{fill:var(--sheet-ink);font:600 17px var(--body);font-variant-numeric:tabular-nums}
+  .dw-s{fill:var(--sheet-dim);font:400 14px var(--body);font-variant-numeric:tabular-nums}
+  .tblock{display:grid;grid-template-columns:1.4fr 1fr 1fr;border-top:1px solid rgba(255,255,255,.35);font-family:var(--display)}
+  .tblock div{padding:8px 12px 9px;border-left:1px solid rgba(255,255,255,.35);min-width:0}
+  .tblock div:first-child{border-left:0}
+  .tblock small{display:block;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--sheet-dim)}
+  .tblock b{display:block;font-weight:600;font-size:1.12rem;line-height:1.2;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+  .sheet .note{margin:0 12px 12px}
+  @media (min-width:980px) and (min-height:1040px){.sheet{position:sticky;top:16px}}
+  </style>
+  <section class="sheet" aria-label="Drawing">
+    <div class="draw" id="drawing"></div>
+    <p class="note" id="drawWarn"></p>
+    <div class="tblock">
+      <div><small>Window</small><b id="tbName"></b></div>
+      <div><small>Glass each</small><b id="tbGlass"></b></div>
+      <div><small>This window</small><b id="tbPrice"></b></div>
+    </div>
+  </section>
+
+  <style>
+  .ctl{grid-area:ctl;display:grid;gap:16px;min-width:0}
+  .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  label,.field{display:grid;gap:6px;font-weight:500;font-size:.95rem;min-width:0}
+  label small,.field small{font-weight:400;color:var(--muted);font-size:.86rem}
+  input,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px 12px;min-height:50px;width:100%;min-width:0;font-variant-numeric:tabular-nums}
+  .big input{font:600 1.5rem var(--display);letter-spacing:.02em}
+  .btn{font:600 1.02rem var(--body);min-height:50px;padding:10px 18px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center;transition:transform .08s}
+  .btn:active,.chip:active,.step button:active,.line:active{transform:scale(.97)}
+  .btn.ghost{background:transparent;color:var(--accent)}
+  .btn.plain{background:transparent;border-color:var(--line);color:var(--ink);font-weight:500}
+  .lines{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x proximity}
+  .line{flex:0 0 auto;max-width:230px;display:grid;gap:1px;text-align:left;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 14px;cursor:pointer;min-height:56px;scroll-snap-align:start;transition:transform .08s}
+  .line[aria-pressed="true"]{background:var(--sheet);border-color:var(--sheet);color:var(--sheet-ink)}
+  .line b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .line span{font-size:.9rem;opacity:.8;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .line.add{border-style:dashed;color:var(--accent);font-weight:600;place-content:center}
+  .step{display:grid;grid-template-columns:50px minmax(0,1fr) 50px;gap:6px}
+  .step button{font:600 1.5rem/1 var(--body);border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;cursor:pointer;min-height:50px;transition:transform .08s}
+  .step input{text-align:center;font:600 1.3rem var(--display);padding:6px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{font:500 1rem var(--body);min-height:48px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-align:left;transition:transform .08s,background .15s}
+  .chip small{display:block;color:inherit;opacity:.75}
+  .ptypes{display:grid;gap:8px}
+  .prow{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px 10px;align-items:center}
+  .prow .hinge{grid-column:2}
+  .clab{flex:0 0 100%;color:var(--muted);font-size:.86rem}
+  .prow .hinge .chip{min-height:42px;font-size:.93rem}
+  .prow>span{font-size:.95rem}
+  .prow small{display:block}
+  .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+  </style>
+  <div class="ctl">
+    <section class="card" aria-labelledby="h-job">
+      <h2 id="h-job">Job</h2>
+      <div class="grid2">
+        <label>Customer <input id="customer" autocomplete="off" placeholder="Name or company"></label>
+        <label>Job or site <input id="jobref" autocomplete="off" placeholder="e.g. 12 High St"></label>
+      </div>
+      <div class="lines" id="lineList" aria-label="Windows in this quote"></div>
+    </section>
+
+    <section class="card" aria-labelledby="h-det">
+      <h2 id="h-det">This window</h2>
+      <div class="grid2 big">
+        <label>Width (mm) <input id="f_width" type="number" inputmode="numeric" min="0"></label>
+        <label>Height (mm) <input id="f_height" type="number" inputmode="numeric" min="0"></label>
+      </div>
+      <div class="grid2">
+        <div class="field"><span id="l_cols">Panels across</span>
+          <div class="step"><button type="button" data-step="f_cols" data-d="-1" aria-label="One less panel across">&minus;</button><input id="f_cols" type="number" inputmode="numeric" min="1" max="12" aria-labelledby="l_cols"><button type="button" data-step="f_cols" data-d="1" aria-label="One more panel across">+</button></div></div>
+        <div class="field"><span id="l_rows">Panels high</span>
+          <div class="step"><button type="button" data-step="f_rows" data-d="-1" aria-label="One less panel high">&minus;</button><input id="f_rows" type="number" inputmode="numeric" min="1" max="6" aria-labelledby="l_rows"><button type="button" data-step="f_rows" data-d="1" aria-label="One more panel high">+</button></div></div>
+      </div>
+      <div class="grid2">
+        <label>Panel widths, left to right <small>Blank for equal</small><input id="f_colWidths" autocomplete="off" placeholder="900, 1800, 900"></label>
+        <label>Panel heights, top down <small>Blank for equal</small><input id="f_rowHeights" autocomplete="off" placeholder="600, 1500"></label>
+      </div>
+      <p class="note" id="splitNote"></p>
+      <div class="field"><span>What each panel is <small>Or tap a panel in the drawing. A door or bifold fills the bottom row. Sides are as seen from outside.</small></span><div class="ptypes" id="c_types"></div></div>
+      <div class="field"><span>Finish</span><div class="chips" id="c_finish" role="group" aria-label="Finish"></div></div>
+      <div class="field"><span>Glass</span><div class="chips" id="c_glass" role="group" aria-label="Glass"></div></div>
+      <div class="grid2">
+        <label>Name <input id="f_name" autocomplete="off" placeholder="e.g. Front window"></label>
+        <div class="field"><span id="l_qty">How many</span>
+          <div class="step"><button type="button" data-step="f_qty" data-d="-1" aria-label="One fewer">&minus;</button><input id="f_qty" type="number" inputmode="numeric" min="1" max="99" aria-labelledby="l_qty"><button type="button" data-step="f_qty" data-d="1" aria-label="One more">+</button></div></div>
+      </div>
+      <button class="btn plain" id="delLine" type="button">Remove this window</button>
+    </section>
+  </div>
+
+  <style>
+  .pricecard{grid-area:price}
+  .bar{display:flex;height:22px;border-radius:6px;overflow:hidden;gap:2px;background:var(--line)}
+  .bar i{display:block;min-width:0;transition:flex-grow .35s ease}
+  table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+  th,td{padding:7px 0;text-align:left;border-bottom:1px solid var(--line);font-weight:400;vertical-align:top}
+  td:last-child,th:last-child{text-align:right;white-space:nowrap;padding-left:12px}
+  tr.sum td{font-weight:600;border-bottom:0}
+  td small{color:var(--muted);display:block;padding-left:20px}
+  .dot{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+  .totalrow{display:grid;gap:2px;border-top:2px solid var(--ink);padding-top:12px}
+  .totalrow .bigfig{font:700 3rem/1 var(--display);font-variant-numeric:tabular-nums}
+  .totalrow span{color:var(--muted)}
+  .row{display:flex;flex-wrap:wrap;gap:10px}
+  .row .btn{flex:1 1 180px}
+  </style>
+  <section class="card pricecard" aria-labelledby="h-quote">
+    <h2 id="h-quote">Price for the job</h2>
+    <div class="bar" id="bar" role="img" aria-label="Where the price goes"></div>
+    <table aria-label="Cost breakdown"><tbody id="breakdown"></tbody></table>
+    <div class="grid2">
+      <div class="field"><span id="l_margin">Margin % <small>Share of the sell price</small></span>
+        <div class="step"><button type="button" data-step="marginPct" data-d="-1" aria-label="Lower margin">&minus;</button><input id="marginPct" type="number" inputmode="decimal" min="0" max="90" step="1" aria-labelledby="l_margin"><button type="button" data-step="marginPct" data-d="1" aria-label="Raise margin">+</button></div></div>
+      <div class="field"><span id="l_disc">Discount % <small>Off the price</small></span>
+        <div class="step"><button type="button" data-step="discountPct" data-d="-1" aria-label="Lower discount">&minus;</button><input id="discountPct" type="number" inputmode="decimal" min="0" max="100" step="1" aria-labelledby="l_disc"><button type="button" data-step="discountPct" data-d="1" aria-label="Raise discount">+</button></div></div>
+    </div>
+    <label class="big">Your price, before GST <small id="suggestHint"></small>
+      <input id="finalPrice" type="number" inputmode="decimal" min="0" step="10">
+    </label>
+    <div class="totalrow">
+      <span>Quote total including GST</span>
+      <div class="bigfig" id="total"></div>
+      <span id="marginLine"></span>
+    </div>
+    <div class="row">
+      <button class="btn" id="copyBtn" type="button">Copy quote</button>
+      <button class="btn ghost" id="saveBtn" type="button">Save quote as a file</button>
+    </div>
+    <p class="status" id="quoteStatus" role="status"></p>
+  </section>
+
+  <style>
+  .more{grid-area:more;display:grid;gap:16px;min-width:0}
+  details.card{display:block}
+  details.card>summary{cursor:pointer;font:600 1.15rem var(--display);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);min-height:28px}
+  details.card[open]>summary{margin-bottom:14px}
+  details .inner{display:grid;gap:14px}
+  .scroll{overflow-x:auto}
+  .scroll table{min-width:440px}
+  table.hw{min-width:0}
+  table.order th,table.order td{vertical-align:middle}
+  table.order td:first-child,table.order th:first-child{width:36px;padding-right:8px}
+  table.order td:nth-child(3),table.order th:nth-child(3){text-align:right;padding:7px 8px 7px 4px;white-space:nowrap;width:44px}
+  table.order input[type=checkbox]{width:26px;height:26px;min-height:0;padding:0;accent-color:var(--accent);display:block}
+  table.order td:last-child,table.order th:last-child{width:76px;padding-left:4px}
+  table.order input[type=number]{width:68px;min-height:44px;padding:6px 8px;text-align:right}
+  .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  table.hw input{width:104px;min-height:44px;padding:6px 8px;text-align:right}
+  table.hw td:nth-child(2),table.hw th:nth-child(2){text-align:right;padding-left:8px}
+  </style>
+  <div class="more">
+    <details class="card" id="partsBox">
+      <summary>Order list for the supplier</summary>
+      <div class="inner">
+        <p class="hint">Everything the whole job needs. Change a quantity if some is already in stock, or untick a line to leave it off the order. This only changes the order. The quote price stays the same.</p>
+        <table class="order" aria-label="Order list"><thead><tr><th><span class="vh">Include</span></th><th>Item</th><th>Need</th><th>Order</th></tr></thead><tbody id="parts"></tbody></table>
+        <p class="status" id="orderNote"></p>
+        <div class="row">
+          <button class="btn" id="copyOrderBtn" type="button">Copy order</button>
+          <button class="btn ghost" id="saveOrderBtn" type="button">Save order as a file</button>
+        </div>
+        <button class="btn plain" id="resetOrderBtn" type="button">Back to what the job needs</button>
+        <p class="status" id="orderStatus" role="status"></p>
+        <p class="hint">Bars are full 6.5 m lengths. Cut lengths ignore section deductions, so check before cutting.</p>
+      </div>
+    </details>
+    <details class="card" id="settingsBox">
+      <summary>Rates and assumptions</summary>
+      <div class="inner">
+        <p class="note">Everything here except the supplier uplift is a placeholder. Put in your real numbers.</p>
+        <div class="grid2">
+          <label>Supplier uplift % <small>On Jan 2023 Alspec prices</small><input id="s_upliftPct" type="number" inputmode="decimal" min="0" step="1"></label>
+          <label>Labour rate ($/hour) <small>Fabrication and install</small><input id="s_labourRate" type="number" inputmode="decimal" min="0" step="1"></label>
+        </div>
+        <div class="grid2">
+          <label>Fabrication hours per window <input id="s_fabBase" type="number" inputmode="decimal" min="0" step="0.25"></label>
+          <label>Plus hours per panel <input id="s_fabPerPanel" type="number" inputmode="decimal" min="0" step="0.25"></label>
+        </div>
+        <div class="grid2">
+          <label>Install hours per window <input id="s_installBase" type="number" inputmode="decimal" min="0" step="0.25"></label>
+          <label>Plus hours per panel <input id="s_installPerPanel" type="number" inputmode="decimal" min="0" step="0.25"></label>
+        </div>
+        <div class="grid2">
+          <label>Sundries % <small>Screws, sealant, packers</small><input id="s_sundriesPct" type="number" inputmode="decimal" min="0" step="1"></label>
+          <label>Round price to nearest ($) <small>For the suggested price</small><input id="s_roundTo" type="number" inputmode="numeric" min="1" step="1"></label>
+        </div>
+        <div class="grid2">
+          <label>Fabrication hours per door or bifold leaf <input id="s_fabPerDoor" type="number" inputmode="decimal" min="0" step="0.25"></label>
+          <label>Install hours per door or bifold leaf <input id="s_installPerDoor" type="number" inputmode="decimal" min="0" step="0.25"></label>
+        </div>
+        <p class="hint">Door hardware set. Quantity and 2023 list price each. Set a quantity to 0 to leave an item out.</p>
+        <div class="scroll"><table class="hw" aria-label="Door hardware set"><thead><tr><th>Item</th><th>Qty</th><th>Price</th></tr></thead><tbody id="hardwareRates"></tbody></table></div>
+        <p class="hint">Glass, dollars per square metre</p>
+        <div class="grid2" id="glassRates"></div>
+        <button class="btn plain" id="resetBtn" type="button">Put the starting rates back</button>
+      </div>
+    </details>
+  </div>
+</div>
+
+<style>
+.dock{position:sticky;bottom:0;z-index:5;background:var(--sheet);color:var(--sheet-ink);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
+.dock small{display:block;font:500 .72rem var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--sheet-dim)}
+.dock b{font:700 1.7rem/1.1 var(--display);font-variant-numeric:tabular-nums}
+.dock button{font:600 1rem var(--body);color:var(--sheet);background:var(--sheet-ink);border:0;border-radius:8px;padding:11px 16px;min-height:46px;cursor:pointer;white-space:nowrap}
+@media (min-width:980px){.dock{display:none}}
+</style>
+<div class="dock">
+  <div><small>Total inc GST</small><b id="dockTotal"></b></div>
+  <button type="button" id="dockLink">See the price</button>
+</div>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
