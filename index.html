@@ -121,6 +121,11 @@ h2{font-size:1.15rem;text-transform:uppercase;letter-spacing:.08em;color:var(--m
         <label>Job or site <input id="jobref" autocomplete="off" placeholder="e.g. 12 High St"></label>
       </div>
       <div class="lines" id="lineList" aria-label="Windows in this quote"></div>
+      <div class="row">
+        <button class="btn" id="saveQuoteBtn" type="button">Save this quote</button>
+        <button class="btn ghost" id="showSavedBtn" type="button">My saved quotes</button>
+      </div>
+      <p class="status" id="saveState" role="status"></p>
     </section>
 
     <section class="card" aria-labelledby="h-det">
@@ -212,7 +217,29 @@ h2{font-size:1.15rem;text-transform:uppercase;letter-spacing:.08em;color:var(--m
   table.hw input{width:104px;min-height:44px;padding:6px 8px;text-align:right}
   table.hw td:nth-child(2),table.hw th:nth-child(2){text-align:right;padding-left:8px}
   </style>
+  <style>
+  .saved{display:grid;gap:10px}
+  .sq{display:grid;gap:8px;border:1px solid var(--line);border-radius:8px;padding:12px}
+  .sq.cur{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+  .sq b{font-weight:600;overflow-wrap:anywhere}
+  .sq span{color:var(--muted);font-size:.92rem}
+  .sq .row .btn{flex:1 1 86px;padding:10px 8px}
+  </style>
   <div class="more">
+    <details class="card" id="savedBox">
+      <summary>My saved quotes</summary>
+      <div class="inner">
+        <p class="hint">Your quotes are stored only on this device, so back them up now and then.</p>
+        <button class="btn plain" id="newQuoteBtn" type="button">Start a new quote</button>
+        <div class="saved" id="savedList"></div>
+        <div class="row">
+          <button class="btn ghost" id="backupBtn" type="button">Back up all my quotes</button>
+          <button class="btn ghost" id="restoreBtn" type="button">Restore from a backup</button>
+        </div>
+        <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+        <p class="status" id="savedStatus" role="status"></p>
+      </div>
+    </details>
     <details class="card" id="partsBox">
       <summary>Order list for the supplier</summary>
       <div class="inner">

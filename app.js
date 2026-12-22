@@ -6,25 +6,32 @@
   const money = n => '$' + Number(n || 0).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const money0 = n => '$' + Math.round(Number(n || 0)).toLocaleString('en-AU');
   const STORE = 'window-quote.v1';
+  const SAVED = 'window-quote.saved.v1';
     const SETTING_FIELDS = ['upliftPct', 'labourRate', 'fabBase', 'fabPerPanel', 'installBase', 'installPerPanel', 'sundriesPct', 'roundTo', 'fabPerDoor', 'installPerDoor'];
 
   const clone = o => JSON.parse(JSON.stringify(o));
   const exampleLine = () => ({ name: 'Example shopfront', qty: 1, width: 3600, height: 2700, cols: 3, rows: 2, colWidths: '1300, 1000, 1300', rowHeights: '600, 2100', types: ['fixed', 'door', 'fixed'], hinges: [], finish: 'white', glass: 'lam1038', example: true });
   const blankLine = () => ({ name: '', qty: 1, width: '', height: '', cols: 1, rows: 1, colWidths: '', rowHeights: '', types: [], finish: 'white', glass: 'lam1038' });
-  const freshState = () => ({ customer: '', jobref: '', lines: [exampleLine()], sel: 0, settings: clone(E.DEFAULT_SETTINGS), discountPct: 0, override: '', order: {} });
+  const freshState = () => ({ customer: '', jobref: '', lines: [exampleLine()], sel: 0, settings: clone(E.DEFAULT_SETTINGS), discountPct: 0, override: '', order: {}, savedId: null, clean: null });
 
   let state = freshState();
 
+  function mergeSettings(src) {
+    const s = Object.assign(clone(E.DEFAULT_SETTINGS), src && typeof src === 'object' ? clone(src) : {});
+    s.glass = Object.assign(clone(E.DEFAULT_SETTINGS.glass), (src && src.glass) || {});
+    s.hardware = Array.isArray(s.hardware) ? s.hardware.filter(h => h && typeof h === 'object') : [];
+    if (!s.hardware.length) s.hardware = clone(E.DEFAULT_SETTINGS.hardware);
+    for (const d of E.DEFAULT_SETTINGS.hardware) if (!s.hardware.some(h => h.key === d.key)) s.hardware.push(clone(d));   // items added in later versions
+    return s;
+  }
   function adopt(d) {
     if (!d || !Array.isArray(d.lines) || !d.lines.length) return false;
     const s = freshState();
     s.customer = String(d.customer || ''); s.jobref = String(d.jobref || '');
     s.lines = d.lines.slice(0, 40).map(l => Object.assign(blankLine(), l));
     s.sel = Math.min(Math.max(0, d.sel | 0), s.lines.length - 1);
-    s.settings = Object.assign(s.settings, d.settings || {});
-    s.settings.glass = Object.assign(clone(E.DEFAULT_SETTINGS.glass), (d.settings && d.settings.glass) || {});
-    if (!Array.isArray(s.settings.hardware) || !s.settings.hardware.length) s.settings.hardware = clone(E.DEFAULT_SETTINGS.hardware);
-    for (const d of E.DEFAULT_SETTINGS.hardware) if (!s.settings.hardware.some(h => h.key === d.key)) s.settings.hardware.push(clone(d));   // items added in later versions
+    s.settings = mergeSettings(d.settings);
+    s.savedId = typeof d.savedId === 'string' ? d.savedId : null; s.clean = typeof d.clean === 'string' ? d.clean : null;
     s.discountPct = d.discountPct || 0; s.override = d.override ?? '';
     s.order = d.order && typeof d.order === 'object' ? d.order : {};
     state = s; return true;
@@ -192,6 +199,7 @@
     lastQuote = q;
     renderOrder();
     save();
+    showSaveState();
   }
   let lastQuote = null;
 
@@ -319,8 +327,8 @@
   }
 
   function wire() {
-    $('customer').addEventListener('input', e => { state.customer = e.target.value; save(); });
-    $('jobref').addEventListener('input', e => { state.jobref = e.target.value; save(); });
+    $('customer').addEventListener('input', e => { state.customer = e.target.value; save(); showSaveState(); });
+    $('jobref').addEventListener('input', e => { state.jobref = e.target.value; save(); showSaveState(); });
     for (const f of ['name', 'qty', 'width', 'height', 'cols', 'rows', 'colWidths', 'rowHeights']) {
       $('f_' + f).addEventListener('input', e => { const l = state.lines[state.sel]; l[f] = e.target.value; delete l.example; if (f === 'cols' || f === 'width' || f === 'colWidths') typeChips(); render(); });
     }
@@ -429,8 +437,141 @@ ${items}
     catch (e) { st.textContent = 'Could not save the file. Use Copy quote for now.'; }
   }
 
+  // ---------- saved quotes ----------
+  // Kept in this browser's own storage, on this device only. Nothing is uploaded.
+  // A saved quote holds the job, its windows, margin, discount, price and order. Rates belong to the device, not to a quote.
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  function cleanRecord(r) {
+    if (!r || typeof r !== 'object' || !r.data || !Array.isArray(r.data.lines) || !r.data.lines.length) return null;
+    const d = r.data;
+    return {
+      id: String(r.id || newId()).slice(0, 40), name: String(r.name || 'Quote').slice(0, 80), customer: String(r.customer || '').slice(0, 80),
+      savedAt: Number.isFinite(Date.parse(r.savedAt)) ? new Date(r.savedAt).toISOString() : new Date().toISOString(), total: Number(r.total) || 0,
+      data: { customer: String(d.customer || ''), jobref: String(d.jobref || ''), lines: d.lines.slice(0, 40).map(l => Object.assign(blankLine(), l)), marginPct: d.marginPct, discountPct: d.discountPct || 0, override: d.override ?? '', order: d.order && typeof d.order === 'object' ? d.order : {} },
+    };
+  }
+  function loadSaved() { try { const a = JSON.parse(localStorage.getItem(SAVED) || '[]'); return Array.isArray(a) ? a.map(cleanRecord).filter(Boolean) : []; } catch (e) { return []; } }
+  function storeSaved() { try { localStorage.setItem(SAVED, JSON.stringify(savedList)); return true; } catch (e) { return false; } }
+  let savedList = loadSaved();
+  const FULL = 'Could not save. The storage on this device may be full or switched off.';
+  const LOSE = 'The quote on screen has changes that are not saved, and they will be lost.';
+  const savedStatus = t => { $('savedStatus').textContent = t; };
+  const currentSaved = () => savedList.find(r => r.id === state.savedId);
+  const quoteData = () => clone({ customer: state.customer, jobref: state.jobref, lines: state.lines, marginPct: state.settings.marginPct, discountPct: state.discountPct, override: state.override, order: state.order });
+  const snap = () => JSON.stringify(quoteData());
+  // True when the quote on screen holds work that is not in the saved list.
+  function hasWork() {
+    if (currentSaved()) return state.clean !== snap();
+    return !!(state.customer || state.jobref || state.lines.some(l => !l.example && Number(l.width) > 0 && Number(l.height) > 0));
+  }
+  function showSaveState() {
+    const r = currentSaved();
+    $('saveState').textContent = r ? (hasWork() ? `You have changes to "${r.name}" that are not saved yet.` : `Saved as "${r.name}".`) : (hasWork() ? 'This quote is not saved yet.' : '');
+  }
+  function renderSaved() {
+    const day = t => new Date(t).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
+    const list = savedList.slice().sort((a, b) => a.savedAt < b.savedAt ? 1 : -1);
+    $('savedList').innerHTML = list.map(r => {
+      const cur = r.id === state.savedId, id = esc(r.id), nm = esc(r.name);
+      const sub = [r.customer && r.customer !== r.name ? r.customer : '', 'Saved ' + day(r.savedAt), money(r.total) + ' inc GST', cur ? 'On screen now' : ''].filter(Boolean).join(' · ');
+      return `<div class="sq${cur ? ' cur' : ''}"><b>${nm}</b><span>${esc(sub)}</span><div class="row">`
+        + `<button type="button" class="btn" data-act="open" data-id="${id}" aria-label="Open ${nm}">Open</button>`
+        + `<button type="button" class="btn ghost" data-act="copy" data-id="${id}" aria-label="Duplicate ${nm}">Duplicate</button>`
+        + `<button type="button" class="btn plain" data-act="del" data-id="${id}" aria-label="Delete ${nm}">Delete</button></div></div>`;
+    }).join('') || '<p class="hint">No saved quotes yet. Tap Save this quote, near the top of the page.</p>';
+    $('showSavedBtn').textContent = `My saved quotes (${savedList.length})`;
+  }
+  function saveCurrent() {
+    let r = currentSaved();
+    const isNew = !r;
+    const fields = { name: (state.jobref || state.customer).trim().slice(0, 80) || 'Quote', customer: state.customer.trim().slice(0, 80), savedAt: new Date().toISOString(), total: lastQuote ? lastQuote.total : 0, data: quoteData() };
+    const before = r && clone(r);
+    if (r) Object.assign(r, fields); else { r = Object.assign({ id: newId() }, fields); savedList.push(r); }
+    if (!storeSaved()) {
+      if (isNew) savedList.pop(); else Object.assign(r, before);
+      $('saveState').textContent = FULL; return;
+    }
+    state.savedId = r.id; state.clean = snap(); save();
+    renderSaved(); showSaveState(); savedStatus('');
+  }
+  function putOnScreen(d, id) {
+    state.customer = d.customer; state.jobref = d.jobref; state.lines = d.lines; state.sel = 0;
+    if (d.marginPct != null && d.marginPct !== '') state.settings.marginPct = d.marginPct;
+    state.discountPct = d.discountPct; state.override = d.override; state.order = d.order;
+    state.savedId = id; state.clean = null;
+    stateToFields(); render();
+    if (id) { state.clean = snap(); save(); }
+    renderSaved(); showSaveState();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function openSaved(id) {
+    const r = savedList.find(x => x.id === id); if (!r) return;
+    if (hasWork() && !confirm(`Open "${r.name}"? ${LOSE}`)) return;
+    putOnScreen(clone(r.data), r.id);
+    savedStatus('');
+  }
+  function duplicateSaved(id) {
+    const r = savedList.find(x => x.id === id); if (!r) return;
+    const c = clone(r); c.id = newId(); c.name = ('Copy of ' + r.name).slice(0, 80); c.savedAt = new Date().toISOString();
+    savedList.push(c);
+    if (!storeSaved()) { savedList.pop(); savedStatus(FULL); return; }
+    renderSaved(); savedStatus(`"${c.name}" is now in the list. Tap Open to work on it.`);
+  }
+  function deleteSaved(id) {
+    const r = savedList.find(x => x.id === id); if (!r) return;
+    if (!confirm(`Delete "${r.name}"? This cannot be undone.`)) return;
+    savedList = savedList.filter(x => x.id !== id); storeSaved();
+    if (state.savedId === id) { state.savedId = null; state.clean = null; save(); }
+    renderSaved(); showSaveState(); savedStatus(`"${r.name}" was deleted.`);
+  }
+  function newQuote() {
+    if (hasWork() && !confirm(`Start a new quote? ${LOSE}`)) return;
+    putOnScreen({ customer: '', jobref: '', lines: [blankLine()], discountPct: 0, override: '', order: {} }, null);
+    save(); savedStatus('');
+  }
+  function backupAll() {
+    if (!savedList.length) { savedStatus('There are no saved quotes to back up yet. Save a quote first.'); return; }
+    const d = new Date(), two = n => String(n).padStart(2, '0');
+    const name = `Window quotes backup ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}.json`;
+    try {
+      saveFile(name, JSON.stringify({ app: 'window-quote', version: 1, savedAt: d.toISOString(), settings: state.settings, quotes: savedList }, null, 1), 'application/json');
+      savedStatus(`Backed up ${savedList.length} ${savedList.length === 1 ? 'quote' : 'quotes'} and your rates. Look in your Downloads or Files and keep the file somewhere safe.` + (hasWork() ? ' The changes on screen are not saved yet, so they are not in the backup.' : ''));
+    } catch (e) { savedStatus('Could not save the backup file.'); }
+  }
+  async function restoreFrom(file) {
+    const BAD = 'That file is not a backup from this app. Pick the file whose name starts with "Window quotes backup".';
+    let b;
+    try { b = JSON.parse(await file.text()); } catch (e) { savedStatus(BAD); return; }
+    if (!b || b.app !== 'window-quote' || !Array.isArray(b.quotes)) { savedStatus(BAD); return; }
+    const incoming = b.quotes.slice(0, 5000).map(cleanRecord).filter(Boolean);
+    if (!confirm(`Restore ${incoming.length} ${incoming.length === 1 ? 'quote' : 'quotes'} from this backup? Quotes already on this device are kept. Your rates will be set to the ones in the backup.`)) return;
+    const keep = clone(savedList);
+    let added = 0, updated = 0;
+    for (const r of incoming) {
+      const i = savedList.findIndex(x => x.id === r.id);
+      if (i < 0) { savedList.push(r); added++; } else if (r.savedAt > savedList[i].savedAt) { savedList[i] = r; updated++; }
+    }
+    if (!storeSaved()) { savedList = keep; savedStatus(FULL); return; }
+    if (b.settings && typeof b.settings === 'object') { const m = state.settings.marginPct; state.settings = mergeSettings(b.settings); state.settings.marginPct = m; }
+    stateToFields(); render(); renderSaved();
+    savedStatus(`Restored. ${added} added, ${updated} updated, ${incoming.length - added - updated} already here.`);
+  }
+  function wireSaved() {
+    $('saveQuoteBtn').addEventListener('click', saveCurrent);
+    $('showSavedBtn').addEventListener('click', () => { $('savedBox').open = true; $('savedBox').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    $('newQuoteBtn').addEventListener('click', newQuote);
+    $('savedList').addEventListener('click', e => {
+      const b = e.target.closest('[data-act]'); if (!b) return;
+      ({ open: openSaved, copy: duplicateSaved, del: deleteSaved })[b.dataset.act](b.dataset.id);
+    });
+    $('backupBtn').addEventListener('click', backupAll);
+    $('restoreBtn').addEventListener('click', () => $('restoreFile').click());
+    $('restoreFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) restoreFrom(f); });
+  }
+
   // ---------- boot ----------
-  // The quote in progress is kept in this browser's own storage (see save and load above).
+  // The quote in progress and the saved quotes are kept in this browser's own storage.
   adopt(load());
-  stateToFields(); wire(); render();
+  if (!currentSaved()) { state.savedId = null; state.clean = null; }
+  stateToFields(); wire(); wireSaved(); render(); renderSaved();
 })();
