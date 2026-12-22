@@ -3,7 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Window quote builder</title>
+<title>Clear Quote</title>
+<meta name="theme-color" content="#0d3554">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Clear Quote">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <style>
 /* Layout: the drawing sheet is the hero (a drafting sheet with a title block). Controls sit beside it on wide screens and under it on a phone, with the total pinned to the bottom of the phone screen. */
 :root{--bg:#e9edf0;--surface:#fff;--ink:#15202a;--muted:#586874;--line:#cfd7de;--accent:#0a6787;--accent-ink:#fff;--warn:#8f4d00;--warn-bg:#fff1d6;
@@ -29,6 +36,8 @@ p{margin:0}
 @media (min-width:980px){.wrap{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-areas:"top top" "sheet ctl" "price ctl" "more ctl";align-items:start;padding-bottom:56px}}
 .top{grid-area:top;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;padding:18px 0 2px}
 .top h1{font-size:2.1rem;line-height:1;text-transform:uppercase;letter-spacing:.03em;font-weight:700}
+.top h1 img{border-radius:9px;vertical-align:-7px;margin-right:10px}
+.top p b{color:var(--ink);font-weight:600}
 .top p{color:var(--muted);font-size:.95rem}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 16px;display:grid;gap:14px;min-width:0}
 h2{font-size:1.15rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
@@ -39,8 +48,8 @@ h2{font-size:1.15rem;text-transform:uppercase;letter-spacing:.08em;color:var(--m
 </style>
 <div class="wrap">
   <header class="top">
-    <h1>Window quote builder</h1>
-    <p>McArthur Evo framing, Swan Evo doors. Alspec prices from 23 Jan 2023. Glass, labour, the door hardware set and the bifold recipe are placeholders.</p>
+    <h1><img src="icon-192.png" alt="" width="40" height="40">Clear Quote</h1>
+    <p><b>Crystal clear pricing.</b> McArthur Evo framing, Swan Evo doors. Alspec prices from 23 Jan 2023. Glass, labour, the door hardware set and the bifold recipe are placeholders.</p>
   </header>
 
   <style>
