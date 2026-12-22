@@ -1,7 +1,7 @@
 {
   "name": "Clear Quote",
   "short_name": "Clear Quote",
-  "description": "Crystal clear pricing for windows and doors.",
+  "description": "Size in, price out.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
